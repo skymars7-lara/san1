@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>산현중 정보 행운의 수는?</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&display=swap');
+
+        body {
+            background-color: #87CEEB;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 80 80'%3E%3Cg fill='%232ecc71' fill-opacity='0.2'%3E%3Cpath d='M40 10c-3 0-5 2-5 5s2 5 5 5 5-2 5-5-2-5-5-5zm-10 10c0-3-2-5-5-5s-5 2-5 5 2 5 5 5 5-2 5-5zm20 0c0-3 2-5 5-5s5 2 5 5-2 5-5 5-5-2-5-5zM40 30c3 0 5-2 5-5s-2-5-5-5-5 2-5 5 2 5 5 5z'/%3E%3C/g%3E%3C/svg%3E");
+            font-family: 'Do Hyeon', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            padding: 5px;
+        }
+
+        .main-header {
+            background: linear-gradient(135deg, #2c3e50, #000000);
+            padding: 10px 40px;
+            border-radius: 40px;
+            border: 4px solid #d4af37;
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.5);
+            margin-bottom: 10px;
+            z-index: 100;
+        }
+        .main-header h1 {
+            font-family: 'Black Han Sans', sans-serif;
+            font-size: 2.5rem;
+            color: #fff;
+            text-shadow: 0 0 10px #f9f295;
+            margin: 0;
+        }
+
+        .app-container {
+            width: 98vw;
+            height: 70vh;
+            display: flex;
+            flex-direction: row;
+            gap: 20px;
+            align-items: stretch;
+            justify-content: center;
+        }
+
+        /* 타이머 & 폭탄 보드 */
+        .timer-board {
+            width: 25%;
+            background: rgba(255, 255, 255, 0.95);
+            border: 5px solid #e74c3c;
+            border-radius: 30px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 거대 폭탄 애니메이션 */
+        .bomb-container {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            margin: 10px 0;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+        }
+        .bomb-svg { width: 100%; height: 100%; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.4)); }
+        #bomb-fuse { 
+            stroke-dasharray: 100; 
+            stroke-dashoffset: 0; 
+            transition: stroke-dashoffset 1s linear;
+        }
+        .spark {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: radial-gradient(circle, #fff 10%, #ff0 40%, #f00 70%);
+            border-radius: 50%;
+            filter: blur(3px);
+            animation: flicker 0.1s infinite alternate;
+            display: none;
+            z-index: 10;
+        }
+        @keyframes flicker { from { transform: scale(1); opacity: 1; } to { transform: scale(1.5); opacity: 0.8; } }
+        
+        /* 폭발 이펙트 */
+        #explosion-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: radial-gradient(circle, #fff, #ff0, #f60, #f00, transparent);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .explode-animation {
+            animation: explode 0.8s ease-out forwards;
+        }
+        @keyframes explode {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(40); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(60); opacity: 0; }
+        }
+
+        .shaking { animation: shake 0.15s infinite; }
+        @keyframes shake { 
+            0% { transform: translate(2px, 2px); }
+            25% { transform: translate(-2px, -2px); }
+            50% { transform: translate(-2px, 2px); }
+            75% { transform: translate(2px, -2px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .timer-display {
+            font-size: 3.2rem;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #ff7675;
+            background: #2d3436;
+            width: 100%;
+            text-align: center;
+            padding: 15px 0;
+            border-radius: 15px;
+            border: 5px solid #636e72;
+            transition: 0.3s;
+        }
+        .timer-blink {
+            animation: blink-red 0.5s infinite;
+        }
+        @keyframes blink-red {
+            0%, 100% { background: #2d3436; color: #ff7675; border-color: #636e72; }
+            50% { background: #d63031; color: #fff; border-color: #ff7675; }
+        }
+
+        .time-adjust-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+        }
+        .adjust-btn {
+            background: #f1f2f6;
+            border: 2px solid #ced6e0;
+            padding: 8px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .timer-btn {
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: bold;
+            color: white;
+            font-size: 1.2rem;
+            margin-top: 5px;
+        }
+        .timer-start { background: #d63031; }
+        .timer-reset { background: #636e72; }
+
+        /* 슬롯머신 가로 확장 */
+        .machine-wrapper {
+            flex: 1;
+            max-width: 65%;
+            display: flex;
+            flex-direction: column;
+        }
+        .casino-machine {
+            flex: 1;
+            background: linear-gradient(to bottom, #d4af37, #f9f295, #d4af37);
+            border: 12px solid #8a6d3b;
+            border-radius: 50px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .slot-window {
+            display: flex; gap: 15px; background: #000; padding: 20px; border-radius: 30px;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8);
+        }
+        .slot {
+            flex: 1; height: 30vh; background: #fff; border-radius: 15px; display: flex;
+            justify-content: center; align-items: center; overflow: hidden; border: 4px solid #444;
+        }
+        .binary-text { font-size: 4rem; font-family: 'Courier New', monospace; font-weight: 900; color: #2d3436; }
+
+        .controls-panel {
+            display: flex; justify-content: center; gap: 30px; align-items: center; margin-top: 15px;
+            background: rgba(255,255,255,0.9); padding: 10px 40px; border-radius: 30px; border: 4px solid #d4af37;
+        }
+        .num-input { width: 110px; padding: 8px; border-radius: 12px; border: 3px solid #ff7eb9; text-align: center; font-size: 1.5rem; font-family: monospace; font-weight: bold; }
+        .start-btn { background: linear-gradient(to bottom, #ff4757, #e84118); color: white; padding: 10px 40px; border-radius: 20px; font-size: 1.8rem; font-family: 'Black Han Sans'; cursor: pointer; box-shadow: 0 5px 0 #b33939; border: none; }
+        .start-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: translateY(2px); box-shadow: none; }
+
+        /* 레버 영역 */
+        .lever-area { width: 120px; display: flex; align-items: center; justify-content: center; }
+        .lever-container { width: 90px; height: 250px; cursor: pointer; position: relative; }
+        .lever-base { width: 50px; height: 100px; background: #333; border-radius: 0 15px 15px 0; top: 50%; transform: translateY(-50%); position: absolute; }
+        .lever-arm { width: 20px; height: 150px; background: #aaa; bottom: 125px; left: 15px; transform-origin: bottom center; transition: 0.4s; position: absolute; border-radius: 10px; }
+        .lever-knob { width: 65px; height: 65px; background: radial-gradient(circle at 30% 30%, #ff4d4d, #990000); border-radius: 50%; top: -60px; left: -22px; position: absolute; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+        .lever-container.pulling .lever-arm { transform: rotateX(150deg) translateY(-80px); }
+
+        #celebration-text {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            z-index: 300; color: #f9f295; font-size: 6rem; font-family: 'Black Han Sans';
+            transition: 0.5s; -webkit-text-stroke: 3px #d4af37; pointer-events: none;
+            text-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #celebration-text.show { transform: translate(-50%, -50%) scale(1); }
+        .hidden { display: none !important; }
+        .sound-toggle { position: fixed; bottom: 15px; right: 15px; background: white; padding: 8px 15px; border-radius: 15px; cursor: pointer; opacity: 0.8; font-weight: bold; }
+
+        /* 모드 버튼 */
+        .mode-selector { display: flex; gap: 10px; margin-bottom: 10px; }
+        .mode-btn { padding: 8px 20px; border-radius: 20px; font-weight: bold; background: #eee; transition: 0.3s; }
+        .mode-btn.active { background: #2ecc71; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="main-header">
+        <h1>산현중 정보 행운의 수는?</h1>
+    </div>
+
+    <div class="mode-selector">
+        <button class="mode-btn active" id="btn-slot" onclick="switchMode('slot')">🎰 행운의 슬롯</button>
+        <button class="mode-btn" id="btn-wheel" onclick="switchMode('wheel')">🎡 행운의 돌림판</button>
+    </div>
+
+    <div class="app-container">
+        <!-- 타이머 보드 (슬롯머신과 독립적) -->
+        <div class="timer-board">
+            <div id="explosion-overlay"></div>
+            <div style="text-align: center; color: #c0392b; font-weight: bold; font-size: 1.3rem; border-bottom: 3px solid #fab1a0; width: 100%; padding-bottom: 8px;">BOMB TIMER</div>
+            
+            <div class="bomb-container" id="bomb-box">
+                <div class="spark" id="fuse-spark"></div>
+                <svg class="bomb-svg" viewBox="0 0 100 100">
+                    <path id="bomb-fuse" d="M70 20 C 85 5, 95 35, 98 10" fill="transparent" stroke="#8a6d3b" stroke-width="5" stroke-linecap="round"/>
+                    <circle cx="50" cy="60" r="38" fill="#1e272e"/>
+                    <rect x="40" y="22" width="20" height="12" rx="3" fill="#485460"/>
+                    <circle cx="35" cy="48" r="10" fill="#ffffff" opacity="0.1"/>
+                </svg>
+            </div>
+
+            <div class="timer-display" id="timer-display">01:00</div>
+            
+            <div class="flex flex-col gap-2 w-full">
+                <div class="time-adjust-grid">
+                    <button class="adjust-btn" onclick="adjustTime(60)">+1분</button>
+                    <button class="adjust-btn" onclick="adjustTime(-60)">-1분</button>
+                    <button class="adjust-btn" onclick="adjustTime(10)">+10초</button>
+                    <button class="adjust-btn" onclick="adjustTime(-10)">-10초</button>
+                </div>
+                <button class="timer-btn timer-start" id="timer-toggle-btn" onclick="toggleTimer()">💣 폭탄 가동</button>
+                <button class="timer-btn timer-reset" onclick="resetTimer()">초기화</button>
+            </div>
+        </div>
+
+        <div class="machine-wrapper">
+            <div id="slot-machine-ui" class="casino-machine">
+                <div class="slot-window">
+                    <div class="slot"><div class="binary-text" id="slot1">0000</div></div>
+                    <div class="slot"><div class="binary-text" id="slot2">0000</div></div>
+                    <div class="slot"><div class="binary-text" id="slot3">0000</div></div>
+                </div>
+            </div>
+
+            <div id="wheel-ui" class="hidden w-full h-full flex items-center justify-center bg-white rounded-3xl border-8 border-yellow-500">
+                 <!-- 휠 UI는 슬롯모드에서는 숨겨짐 -->
+                 <div class="text-4xl font-bold">돌림판 모드 준비 중...</div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="flex flex-col items-center">
+                    <span class="text-sm font-bold">MIN</span>
+                    <input type="number" id="min-val" class="num-input" value="1">
+                </div>
+                <div class="text-2xl text-yellow-700">TO</div>
+                <div class="flex flex-col items-center">
+                    <span class="text-sm font-bold">MAX</span>
+                    <input type="number" id="max-val" class="num-input" value="20">
+                </div>
+                <button class="start-btn" id="start-btn" onclick="triggerStart()">럭키 드로우!</button>
+            </div>
+        </div>
+
+        <div class="lever-area">
+            <div class="lever-container" id="lever" onclick="triggerStart()">
+                <div class="lever-base"></div>
+                <div class="lever-arm"><div class="lever-knob"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="celebration-text">BINGO!</div>
+    <div class="sound-toggle" id="sound-toggle" onclick="toggleSound()">🔊 Sound ON</div>
+
+    <script>
+        let currentMode = 'slot';
+        let isRunning = false;
+        let soundEnabled = true;
+
+        // 타이머 및 폭탄 변수 (슬롯머신과 독립적)
+        let timerInterval = null;
+        let totalSetTime = 60;
+        let remainingTime = 60; 
+        let isTimerRunning = false;
+
+        const timerDisplay = document.getElementById('timer-display');
+        const bombFuse = document.getElementById('bomb-fuse');
+        const fuseSpark = document.getElementById('fuse-spark');
+        const bombBox = document.getElementById('bomb-box');
+        const explosionOverlay = document.getElementById('explosion-overlay');
+        const timerToggleBtn = document.getElementById('timer-toggle-btn');
+
+        // Audio Context
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').innerText = soundEnabled ? "🔊 Sound ON" : "🔇 Sound OFF";
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            
+            if (type === 'tick') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(150, now);
+                gain.gain.setValueAtTime(0.05, now);
+                osc.start(now); osc.stop(now + 0.05);
+            } else if (type === 'bomb-tick') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(remainingTime <= 10 ? 400 : 200, now);
+                gain.gain.setValueAtTime(0.07, now);
+                osc.start(now); osc.stop(now + 0.05);
+            } else if (type === 'explosion') {
+                const bufferSize = audioCtx.sampleRate * 2;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1000, now);
+                filter.frequency.exponentialRampToValueAtTime(40, now + 1.5);
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(1.0, now);
+                gain.gain.linearRampToValueAtTime(0, now + 1.5);
+                noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+                noise.start(now);
+            } else if (type === 'lever') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(400, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'win') {
+                [523, 659, 783, 1046].forEach((f, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(f, now + i*0.1);
+                    g.gain.setValueAtTime(0.1, now + i*0.1);
+                    g.gain.exponentialRampToValueAtTime(0.01, now + i*0.1 + 0.8);
+                    o.start(now + i*0.1); o.stop(now + 1);
+                });
+            }
+        }
+
+        /* --- 폭탄 타이머 전용 로직 --- */
+        function adjustTime(amount) {
+            if (isTimerRunning) return;
+            remainingTime = Math.max(0, remainingTime + amount);
+            totalSetTime = remainingTime;
+            updateTimerUI();
+        }
+
+        function updateTimerUI() {
+            const m = Math.floor(remainingTime / 60).toString().padStart(2, '0');
+            const s = (remainingTime % 60).toString().padStart(2, '0');
+            timerDisplay.innerText = `${m}:${s}`;
+            
+            const ratio = totalSetTime > 0 ? remainingTime / totalSetTime : 1;
+            bombFuse.style.strokeDashoffset = 100 - (ratio * 100);
+            
+            if (remainingTime <= 10 && remainingTime > 0) {
+                timerDisplay.classList.add('timer-blink');
+                bombBox.classList.add('shaking');
+            } else {
+                timerDisplay.classList.remove('timer-blink');
+                bombBox.classList.remove('shaking');
+            }
+
+            if (isTimerRunning && remainingTime > 0) {
+                fuseSpark.style.display = 'block';
+                fuseSpark.style.right = (5 + (1 - ratio) * 25) + 'px';
+                fuseSpark.style.top = (5 + (1 - ratio) * 15) + 'px';
+            } else {
+                fuseSpark.style.display = 'none';
+            }
+        }
+
+        function toggleTimer() {
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                timerToggleBtn.innerText = "계속 가동";
+                timerToggleBtn.style.background = "#ffa502";
+                updateTimerUI();
+            } else {
+                if (remainingTime <= 0) return;
+                isTimerRunning = true;
+                timerToggleBtn.innerText = "일시 정지";
+                timerToggleBtn.style.background = "#2d3436";
+                timerInterval = setInterval(() => {
+                    remainingTime--;
+                    updateTimerUI();
+                    if(remainingTime > 0) playSound('bomb-tick');
+                    
+                    if (remainingTime <= 0) {
+                        clearInterval(timerInterval);
+                        isTimerRunning = false;
+                        executeExplosion();
+                    }
+                }, 1000);
+            }
+        }
+
+        function executeExplosion() {
+            playSound('explosion');
+            explosionOverlay.classList.add('explode-animation');
+            bombBox.style.transform = 'scale(0.1)';
+            bombBox.style.opacity = '0';
+            
+            setTimeout(() => {
+                explosionOverlay.classList.remove('explode-animation');
+                // 폭탄이 터져도 추첨(triggerStart)은 실행하지 않음
+            }, 800);
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            remainingTime = totalSetTime || 60;
+            bombBox.style.transform = 'scale(1)';
+            bombBox.style.opacity = '1';
+            timerToggleBtn.innerText = "💣 폭탄 가동";
+            timerToggleBtn.style.background = "#d63031";
+            updateTimerUI();
+        }
+
+        /* --- 슬롯머신 추첨 전용 로직 --- */
+        function switchMode(mode) {
+            if(isRunning) return;
+            currentMode = mode;
+            document.getElementById('btn-slot').classList.toggle('active', mode === 'slot');
+            document.getElementById('btn-wheel').classList.toggle('active', mode === 'wheel');
+            // 슬롯 모드만 현재 구현됨
+        }
+
+        function toBinary(num, max) {
+            const bitLength = Math.max(4, (parseInt(max) || 1).toString(2).length);
+            return (num >>> 0).toString(2).padStart(bitLength, '0');
+        }
+
+        function triggerStart() {
+            if(isRunning) return;
+            isRunning = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('lever').classList.add('pulling');
+            playSound('lever');
+            
+            setTimeout(() => {
+                document.getElementById('lever').classList.remove('pulling');
+            }, 500);
+            
+            document.getElementById('celebration-text').classList.remove('show');
+            startSlot();
+        }
+
+        async function startSlot() {
+            const min = parseInt(document.getElementById('min-val').value) || 1;
+            const max = parseInt(document.getElementById('max-val').value) || 100;
+            const slots = [document.getElementById('slot1'), document.getElementById('slot2'), document.getElementById('slot3')];
+            const finalResults = Array.from({length: 3}, () => Math.floor(Math.random()*(max-min+1))+min);
+            
+            for(let i=0; i<3; i++) {
+                let spinInterval = setInterval(() => { 
+                    slots[i].innerText = toBinary(Math.floor(Math.random()*(max-min+1))+min, max);
+                    playSound('tick');
+                }, 80);
+                
+                await new Promise(r => setTimeout(r, 1000 + i*600));
+                clearInterval(spinInterval);
+                slots[i].innerText = toBinary(finalResults[i], max);
+                
+                if(i === 2) finalizeResult();
+            }
+        }
+
+        function finalizeResult() {
+            isRunning = false;
+            document.getElementById('start-btn').disabled = false;
+            playSound('win');
+            confetti({ particleCount: 200, spread: 80, origin: { y: 0.6 } });
+            document.getElementById('celebration-text').classList.add('show');
+            setTimeout(() => {
+                document.getElementById('celebration-text').classList.remove('show');
+            }, 3000);
+        }
+
+        window.onload = () => {
+            updateTimerUI();
+            const b0 = toBinary(0, document.getElementById('max-val').value);
+            document.getElementById('slot1').innerText = b0; 
+            document.getElementById('slot2').innerText = b0; 
+            document.getElementById('slot3').innerText = b0;
+            
+            // Interaction trigger for AudioContext
+            document.body.addEventListener('mousedown', () => initAudio(), { once: true });
+        };
+    </script>
+</body>
+</html>
